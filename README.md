@@ -25,13 +25,15 @@ Default company: **E-Major Biznet** · 0594498084 · Airport City, Accra · Ghan
 | adwoa | COO@2026 | Adwoa Sarpong | Host (COO) | Host desk, Notifications, Messenger, Schedule |
 
 ## New in this version
-- **Mobile-first:** phone layout with top bar, bottom tab bar and bottom-sheet dialogs; large touch targets.
-- **Host-ready button:** on the Host desk, each waiting visitor has "I'm ready: notify reception". Reception gets an alert on Today and Reception, a "Host ready" tag and a Notifications entry. Sign in as `efua`, notify for Nana Yaa Frimpong, then sign in as `akua` to see it. Two browser tabs with different users also sync live.
-- **Visitor tag ID:** drop-down on the visitor form and on the entry-signature dialog. A tag is free again after check-out. Tags appear in reports and the CSV.
-- **Settings page:** Company (name, tagline, phone, email, website, address, logo), Hosts, Visitor tags (single or range), Lists & templates (visit purposes, task categories, departments, message templates), Preferences (signature required, late/wait thresholds, idle sign-out) and Users & access (moved here).
+- **Messenger with read receipts:** Inbox, Sent, Compose and Read report. Opening a conversation marks received messages read. Received messages sit on the left and sent ones on the right. Every sent message shows its sent time, then either "Pending for X" or "Read at … · X after sending". The Read report lists all of this with averages. SMS and email to visitors are logged and handed to the device's apps (delivery is not tracked).
+- **Meeting concluded:** the Host desk has a "Meeting concluded" button. It records the true end of the meeting (used for meeting-length analytics) and alerts reception to check the visitor out.
+- **Import (Settings > Import data):** download a styled sample workbook (read-me, Visitors sheet with drop-downs, Lists sheet), fill it, upload it (.xlsx, .xls or .csv), review the preview and errors, import. No row limit: data is stored in IndexedDB and processed in chunks (20,000 rows import in about a second). Duplicates are skipped, unknown hosts and tags can be created, and each import can be undone.
+- **Reports & business intelligence:** Overview (KPIs with period comparison, insights, trend, forecast), Visit log (searchable, sortable, Excel/CSV export), Hosts, Tag IDs (main ID report: who held each tag, utilisation, peak pool use, hold times, assignment log), Patterns (heat map, wait and meeting distributions, no-shows), Messages (read rate, time to read) and Imports (data quality, live vs imported). Filters: date range, host, live vs imported, and a single import batch.
+- **Tag IDs everywhere:** tag shown in the visit log, reports and exports.
+- **Login page:** layout rebuilt so nothing overlaps on phones or desktops.
 
 ## Notes
-- Data is stored in the browser (localStorage). Clear the site's data to reset to the sample data.
+- Data lives in the browser (IndexedDB, with a localStorage fallback). Clear the site's data to reset to the sample data.
 - Passwords are salted and hashed, but security is browser-only; use a server for real deployment.
 - Delete the `DEMO` list in `js/app.js` before real use.
-- SMS and email are logged and opened through the device's mail or SMS app.
+- Open `index.html` directly for everything except installing to the home screen, which needs https.
