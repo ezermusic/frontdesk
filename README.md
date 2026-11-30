@@ -25,12 +25,14 @@ Default company: **E-Major Biznet** · 0594498084 · Airport City, Accra · Ghan
 | adwoa | COO@2026 | Adwoa Sarpong | Host (COO) | Host desk, Notifications, Messenger, Schedule |
 
 ## New in this version
-- **Messenger with read receipts:** Inbox, Sent, Compose and Read report. Opening a conversation marks received messages read. Received messages sit on the left and sent ones on the right. Every sent message shows its sent time, then either "Pending for X" or "Read at … · X after sending". The Read report lists all of this with averages. SMS and email to visitors are logged and handed to the device's apps (delivery is not tracked).
+- **One Messages page:** the old "Messages" (call log of outside callers) and "Messenger" (internal chat) are merged. Tabs: Chats, Sent, Compose, Read report and Call log (each tab only shows if the role has the matching permission).
+- **WhatsApp-style chats:** conversation view with day separators, tap a message then Reply (or double-click), a quoted banner above replies that jumps to and highlights the original when clicked, and read receipts (sent time, "Pending for X", "Read at … · X after sending"). By default your own messages sit on the left and received ones on the right; change it under Settings > Preferences.
+- **Alert sounds:** a chime plays for new messages and notifications, and a system notification (which uses the device's default sound) appears when the tab is in the background. Toggle with the Sound button (sidebar, or the account sheet on phones); allow notifications when the browser asks.
 - **Meeting concluded:** the Host desk has a "Meeting concluded" button. It records the true end of the meeting (used for meeting-length analytics) and alerts reception to check the visitor out.
 - **Import (Settings > Import data):** download a styled sample workbook (read-me, Visitors sheet with drop-downs, Lists sheet), fill it, upload it (.xlsx, .xls or .csv), review the preview and errors, import. No row limit: data is stored in IndexedDB and processed in chunks (20,000 rows import in about a second). Duplicates are skipped, unknown hosts and tags can be created, and each import can be undone.
 - **Reports & business intelligence:** Overview (KPIs with period comparison, insights, trend, forecast), Visit log (searchable, sortable, Excel/CSV export), Hosts, Tag IDs (main ID report: who held each tag, utilisation, peak pool use, hold times, assignment log), Patterns (heat map, wait and meeting distributions, no-shows), Messages (read rate, time to read) and Imports (data quality, live vs imported). Filters: date range, host, live vs imported, and a single import batch.
 - **Tag IDs everywhere:** tag shown in the visit log, reports and exports.
-- **Login page:** layout rebuilt so nothing overlaps on phones or desktops.
+- **Login page:** a single fixed screen that never scrolls, with the app hidden behind it until you sign in.
 
 ## Notes
 - Data lives in the browser (IndexedDB, with a localStorage fallback). Clear the site's data to reset to the sample data.

@@ -1,24 +1,29 @@
-/* Messenger: inbox, conversations, replies and read receipts */
-let MT="inbox",thr=null,MC={to:"",ch:"sms",text:"",err:""};
+/* Messages: WhatsApp-style chats (replies, quotes, read receipts) + call log, in one page */
+let MT="inbox",thr=null,MC={to:"",ch:"sms",text:"",err:""},RP=null;
+const callLog=V.messages;
 const iso=()=>new Date().toISOString(),epMe=()=>me().hostId?"h:"+me().hostId:"desk";
 const epName=e=>e==="desk"?"Front desk":e&&e.startsWith("h:")?hn(e.slice(2)):"";
 const mClock=s=>new Date(s).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
 const mStamp=s=>{const d=new Date(s);return(d.toDateString()===new Date().toDateString()?"":d.toLocaleDateString("en-GH",{day:"numeric",month:"short"})+", ")+mClock(s)};
 const mGap=ms=>{const m=Math.round(ms/6e4);if(m<1)return"under 1 min";if(m<60)return m+" min";const h=Math.floor(m/60);if(h<24)return h+" h"+(m%60?" "+m%60+" min":"");return Math.floor(h/24)+" d "+(h%24)+" h"};
 const msgUnread=()=>S.chat.filter(m=>m.k==="app"&&m.to===epMe()&&!m.readAt).length;
-const KIND={app:"In-app",sms:"SMS",email:"Email"};
+const KIND={app:"In-app",sms:"SMS",email:"Email"},mySide=()=>S.cfg.mySide==="right"?"right":"left";
+const dayLabel=s=>{const d=new Date(s),t=new Date(),y=new Date(Date.now()-864e5);return d.toDateString()===t.toDateString()?"Today":d.toDateString()===y.toDateString()?"Yesterday":d.toLocaleDateString("en-GH",{weekday:"short",day:"numeric",month:"short",year:"numeric"})};
+const who=m=>m.fuid===me().id?"You":esc(m.fname);
 function mStatus(m){if(m.k!=="app")return`<span class="tag">Sent by ${KIND[m.k]} · delivery not tracked</span>`;
  return m.readAt?`<span class="tag ok">✓✓ Read ${mStamp(m.readAt)} · ${mGap(new Date(m.readAt)-new Date(m.at))} after sending${m.readBy?" · "+esc(m.readBy):""}</span>`:`<span class="tag high">✓ Sent · pending for ${mGap(Date.now()-new Date(m.at))}</span>`}
+function quoteHtml(m){if(!m.re)return"";const q=S.chat.find(x=>x.id===m.re);return q?`<button type="button" class="quote" data-jump="${q.id}" aria-label="Go to the replied message"><b>${who(q)}</b><span>${esc(q.text.slice(0,90))}</span></button>`:'<div class="quote gone"><span>Original message unavailable</span></div>'}
 function bubble(m){const out=m.from===epMe();
- return `<div class="bub ${out?"out":"in"}"><div class="bn">${out?(m.fuid===me().id?"You":esc(m.fname)+" (front desk)"):esc(m.fname)+" · "+esc(epName(m.from))}</div><div class="bt">${esc(m.text)}</div><div class="bm">${out?`Sent ${mStamp(m.at)}<br>${mStatus(m)}`:`Received ${mStamp(m.at)}${m.readAt?` · you read it ${mStamp(m.readAt)} (${mGap(new Date(m.readAt)-new Date(m.at))} later)`:""}`}</div></div>`}
+ return `<div class="bub ${out?"out":"in"}" id="m-${m.id}" data-sel="${m.id}" data-k="${m.k}">${quoteHtml(m)}<div class="bn">${out?(m.fuid===me().id?"You":esc(m.fname)+" (front desk)"):esc(m.fname)+" · "+esc(epName(m.from))}</div><div class="bt">${esc(m.text)}</div><div class="bm">${out?`Sent ${mStamp(m.at)}<br>${mStatus(m)}`:`Received ${mStamp(m.at)}${m.readAt?` · you read it ${mStamp(m.readAt)} (${mGap(new Date(m.readAt)-new Date(m.at))} later)`:""}`}</div></div>`}
 function markRead(tid){let c=0;for(const m of S.chat)if(m.tid===tid&&m.k==="app"&&m.to===epMe()&&!m.readAt){m.readAt=iso();m.readBy=me().name;c++}if(c)save();return c}
-function threadsOf(filter){const mp=new Map(),ep=epMe();for(const m of S.chat){if(m.k!=="app"||(m.from!==ep&&m.to!==ep))continue;let t=mp.get(m.tid);if(!t)mp.set(m.tid,t={tid:m.tid,last:m,un:0,rec:0});if(m.at>t.last.at)t.last=m;if(m.to===ep){t.rec++;if(!m.readAt)t.un++}}return[...mp.values()].filter(filter).sort((a,b)=>b.last.at.localeCompare(a.last.at))}
-function threadView(){const ep=epMe(),ms=S.chat.filter(m=>m.tid===thr&&(m.from===ep||m.to===ep||m.fuid===me().id)).sort((a,b)=>a.at.localeCompare(b.at));
- markRead(thr);const other=thr.startsWith("x:")?"":thr.split("|").find(x=>x!==ep),ext=thr.startsWith("x:");
- const title=ext?(ms[0]?ms[0].tname:"Visitor"):epName(other);
- return `<button class="btn sm ghost" data-back>← Back</button><section class="card"><h2>${esc(title)}</h2><div class="thread">${ms.length?ms.map(bubble).join(""):'<div class="empty">No messages.</div>'}</div>${ext?'<div class="s">Visitor messages go out through your device’s SMS or mail app, so replies are not tracked here.</div>':`<form data-f="rpl" class="rpl"><input name="text" required placeholder="Write a reply to ${esc(title)}" autocomplete="off" aria-label="Reply"><button class="btn">Reply</button></form>`}</section>`}
-function inboxView(){const L=threadsOf(t=>t.rec>0);return `<section class="card">${list(L,t=>{const m=t.last,mine=m.from===epMe(),other=mine?m.to:m.from;return `<button class="irow ${t.un?"unread":""}" data-thr="${esc(t.tid)}"><div class="av2">${esc(epName(other)[0]||"?")}</div><div class="main"><div class="t">${esc(epName(other))} ${t.un?`<span class="n">${t.un} new</span>`:""}</div><div class="s">${mine?"You: ":""}${esc(m.text.slice(0,90))}</div></div><div class="s">${mStamp(m.at)}</div></button>`},"Your inbox is empty. Messages sent to you appear here.")}</section>`}
-function sentView(){const mine=S.chat.filter(m=>m.fuid===me().id||(m.from===epMe()&&m.k==="app")).sort((a,b)=>b.at.localeCompare(a.at)).slice(0,100);
+function threadsOf(){const mp=new Map(),ep=epMe();for(const m of S.chat){if(m.k!=="app"||(m.from!==ep&&m.to!==ep))continue;let t=mp.get(m.tid);if(!t)mp.set(m.tid,t={tid:m.tid,last:m,un:0});if(m.at>t.last.at)t.last=m;if(m.to===ep&&!m.readAt)t.un++}return[...mp.values()].sort((a,b)=>b.last.at.localeCompare(a.last.at))}
+function threadView(){const ep=epMe(),ms=S.chat.filter(m=>m.tid===thr&&(m.from===ep||m.to===ep||m.fuid===me().id)).sort((a,b)=>a.at.localeCompare(b.at)),ext=thr.startsWith("x:");
+ if(!ext)markRead(thr);const other=ext?"":thr.split("|").find(x=>x!==ep),title=ext?(ms[0]?ms[0].tname:"Visitor"):epName(other);let last="";
+ const items=ms.map(m=>{const dl=dayLabel(m.at),sep=dl!==last?(last=dl,`<div class="dsep"><span>${dl}</span></div>`):"";return sep+bubble(m)}).join(""),rq=RP&&S.chat.find(x=>x.id===RP);
+ return `<section class="card chat"><div class="chead"><button class="btn sm ghost" data-back aria-label="Back to chats">←</button><div class="av2">${esc((title||"?")[0])}</div><b>${esc(title)}</b></div><div class="thread ${mySide()==="left"?"mel":"mer"}">${items||'<div class="empty">No messages.</div>'}</div>
+ ${ext?'<div class="s" style="padding:8px">Visitor messages go out through your device’s SMS or mail app, so replies are not tracked here.</div>':`${rq?`<div class="rbar"><div><b>${who(rq)}</b><span>${esc(rq.text.slice(0,90))}</span></div><button type="button" data-rcancel aria-label="Cancel reply">✕</button></div>`:""}<form data-f="rpl" class="rpl"><input name="text" required placeholder="Type a message" autocomplete="off" aria-label="Message"><button class="btn">Send</button></form>`}</section>`}
+function inboxView(){return `<section class="card">${list(threadsOf(),t=>{const m=t.last,mine=m.from===epMe(),other=mine?m.to:m.from;return `<button class="irow ${t.un?"unread":""}" data-thr="${esc(t.tid)}"><div class="av2">${esc((epName(other)||"?")[0])}</div><div class="main"><div class="t">${esc(epName(other))} ${t.un?`<span class="n">${t.un} new</span>`:""}</div><div class="s">${mine?"You: ":""}${esc(m.text.slice(0,90))}</div></div><div class="s">${mStamp(m.at)}</div></button>`},"No conversations yet. Use Compose to start one.")}</section>`}
+function sentView(){const mine=S.chat.filter(m=>m.fuid===me().id).sort((a,b)=>b.at.localeCompare(a.at)).slice(0,100);
  return `<section class="card">${list(mine,m=>`<button class="irow" data-thr="${esc(m.tid)}"><div class="av2 out">↗</div><div class="main"><div class="t">To ${esc(m.tname||epName(m.to))} <span class="tag">${KIND[m.k]||m.k}</span></div><div class="s">${esc(m.text.slice(0,90))}</div><div class="s">${mStamp(m.at)} · ${mStatus(m)}</div></div></button>`,"You haven’t sent any messages yet.")}</section>`}
 function composeView(){const sv=can("send_visitor_messages"),ep=epMe(),vs=sv?S.visitors.slice().sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)).slice(0,80):[],vis=MC.to.startsWith("v:");
  if(!MC.to)MC.to=ep!=="desk"?"desk":(S.hosts[0]?"h:"+S.hosts[0].id:"");
@@ -28,25 +33,34 @@ function composeView(){const sv=can("send_visitor_messages"),ep=epMe(),vs=sv?S.v
 function readView(){const all=can("view_reports")||can("view_all_hosts"),L=S.chat.filter(m=>m.k==="app"&&(all||m.fuid===me().id||m.from===epMe())).sort((a,b)=>b.at.localeCompare(a.at)),rd=L.filter(m=>m.readAt),pd=L.filter(m=>!m.readAt),tr=rd.map(m=>new Date(m.readAt)-new Date(m.at));
  return `<div class="grid"><div class="stat"><b>${L.length}</b><span>Messages sent</span></div><div class="stat"><b>${rd.length}</b><span>Read</span></div><div class="stat"><b>${pd.length}</b><span>Pending</span></div><div class="stat"><b>${tr.length?mGap(tr.reduce((a,b)=>a+b,0)/tr.length):"–"}</b><span>Average time to read</span></div></div>
  <section class="card"><h2>Read report${all?"":" (your messages)"}</h2><div class="scroll"><table><tr><th>Sent</th><th>From</th><th>To</th><th>Message</th><th>Status</th><th>Read at</th><th>Time to read</th></tr>${L.slice(0,200).map(m=>`<tr><td>${mStamp(m.at)}</td><td>${esc(m.fname)}</td><td>${esc(m.tname||epName(m.to))}</td><td>${esc(m.text.slice(0,50))}</td><td>${m.readAt?'<span class="tag ok">Read</span>':Date.now()-new Date(m.at)>18e5?'<span class="tag over">Pending 30+ min</span>':'<span class="tag high">Pending</span>'}</td><td>${m.readAt?mStamp(m.readAt):"–"}</td><td>${m.readAt?mGap(new Date(m.readAt)-new Date(m.at)):"waiting "+mGap(Date.now()-new Date(m.at))}</td></tr>`).join("")||'<tr><td colspan="7" class="empty">No in-app messages yet.</td></tr>'}</table></div></section>`}
-V.messenger=()=>{const un=msgUnread(),T=[["inbox","Inbox"+(un?" ("+un+")":"")],["sent","Sent"],["compose","Compose"],["report","Read report"]];
- const body=thr?threadView():{inbox:inboxView,sent:sentView,compose:composeView,report:readView}[MT]();
- return `<h1>Messenger</h1><p class="sub">Received messages are on the left, sent messages on the right, with read receipts.</p><div class="chips">${T.map(([k,l])=>`<button data-mt="${k}" aria-pressed="${!thr&&MT===k}">${l}</button>`).join("")}</div>${body}`};
-document.addEventListener("click",e=>{const b=e.target.closest("[data-mt],[data-thr],[data-back]");if(!b)return;
- if(b.dataset.mt){MT=b.dataset.mt;thr=null}else if(b.dataset.thr!==undefined){thr=b.dataset.thr}else thr=null;render()});
+V.messages=()=>{const cm=can("view_messenger"),cl=can("view_messages"),un=cm?msgUnread():0,pc=cl?S.messages.filter(m=>!m.ret).length:0,T=[];
+ if(cm)T.push(["inbox","Chats"+(un?" ("+un+")":"")],["sent","Sent"],["compose","Compose"],["report","Read report"]);if(cl)T.push(["calls","Call log"+(pc?" ("+pc+")":"")]);
+ if(!T.some(x=>x[0]===MT)){MT=T[0][0];thr=null}
+ const body=MT==="calls"?callLog().replace(/^<h1>.*?<\/h1><p class="sub">.*?<\/p>/,""):thr?threadView():{inbox:inboxView,sent:sentView,compose:composeView,report:readView}[MT]();
+ return `<h1>Messages</h1><p class="sub">Chat with hosts and the front desk, message visitors, and keep the call log.</p><div class="chips">${T.map(([k,l])=>`<button data-mt="${k}" aria-pressed="${!thr&&MT===k}">${l}</button>`).join("")}</div>${body}`};
+function afterRender(){if(view!=="messages"||!thr)return;const t=document.querySelector(".thread");if(t)t.scrollTop=t.scrollHeight;if(RP){const i=document.querySelector(".rpl input");if(i)i.focus()}}
+document.addEventListener("click",e=>{
+ const j=e.target.closest("[data-jump]");if(j){const el=document.getElementById("m-"+j.dataset.jump);if(el){el.scrollIntoView({block:"center",behavior:"smooth"});el.classList.add("flash");setTimeout(()=>el.classList.remove("flash"),1600)}else toast("The original message is no longer available.");return}
+ const rp=e.target.closest("[data-rep]");if(rp){RP=rp.dataset.rep;render();return}
+ if(e.target.closest("[data-rcancel]")){RP=null;render();return}
+ const b=e.target.closest("[data-mt],[data-thr],[data-back]");
+ if(b){if(b.dataset.mt){MT=b.dataset.mt;thr=null}else if(b.dataset.thr!==undefined)thr=b.dataset.thr;else thr=null;RP=null;render();return}
+ const s=e.target.closest("[data-sel]");if(s&&view==="messages"&&!e.target.closest("button")){const was=s.classList.contains("sel");document.querySelectorAll(".bub.sel").forEach(x=>{x.classList.remove("sel");const a=x.querySelector(".bact");if(a)a.remove()});if(!was&&s.dataset.k==="app"){s.classList.add("sel");s.insertAdjacentHTML("beforeend",`<button type="button" class="btn sm ghost bact" data-rep="${s.dataset.sel}">↩ Reply</button>`)}}});
+document.addEventListener("dblclick",e=>{const s=e.target.closest("[data-sel]");if(s&&view==="messages"&&s.dataset.k==="app"){RP=s.dataset.sel;render()}});
 document.addEventListener("change",e=>{const t=e.target;if(t.dataset&&t.dataset.mf){MC[t.dataset.mf]=t.value;render()}
  else if(t.dataset&&"mtpl"in t.dataset&&t.value!==""){const v=S.visitors.find(x=>"v:"+x.id===MC.to);if(v){MC.text=S.cfg.lists.templates[+t.value][1].replace("{name}",v.name).replace("{host}",hn(v.hostId)).replace("{time}",v.time);render()}}});
 document.addEventListener("input",e=>{if(e.target.dataset&&"mtxt"in e.target.dataset)MC.text=e.target.value});
 document.addEventListener("submit",e=>{const f=e.target,k=f.dataset.f;if(k!=="cmp"&&k!=="rpl")return;e.preventDefault();if(!can("view_messenger"))return;
  const rp=k==="rpl",text=(rp?f.querySelector("[name=text]").value:MC.text).trim(),to=rp?thr.split("|").find(x=>x!==epMe()):MC.to,u=me(),err=m=>{MC.err=m;render()};
- if(!text)return err("Write a message first.");if(!to)return err("Choose a recipient.");
+ if(!text)return rp?void 0:err("Write a message first.");if(!to)return err("Choose a recipient.");
  const base={id:uid(),from:epMe(),fuid:u.id,fname:u.name,text,at:iso()};
  if(to.startsWith("v:")){if(!can("send_visitor_messages"))return;const v=S.visitors.find(x=>"v:"+x.id===to),ch=MC.ch;if(!v)return err("Choose a visitor.");const c=ch==="email"?v.em:v.ph;if(!c)return err(v.name+" has no "+(ch==="email"?"email address":"phone number")+" on file.");
   S.chat.unshift({...base,k:ch,to,tname:v.name,contact:c,tid:"x:"+to});lg(v,ch+" message sent");
   const href=ch==="email"?`mailto:${c}?subject=${encodeURIComponent("Your visit")}&body=${encodeURIComponent(text)}`:`sms:${c}?body=${encodeURIComponent(text)}`;toast("Logged. Opening your "+(ch==="email"?"mail":"SMS")+" app…","ok");setTimeout(()=>{location.href=href},400)}
  else{if(to===epMe())return err("You can’t message yourself.");const hid=to.startsWith("h:")?to.slice(2):null;if(hid&&!H(hid))return err("Choose a valid recipient.");
-  S.chat.unshift({...base,k:"app",to,tname:epName(to),readAt:null,readBy:null,tid:[epMe(),to].sort().join("|")});notify(hid,`Message from ${u.name}: ${text.slice(0,80)}`,"msg");toast("Message sent","ok")}
- MC.text="";MC.err="";if(!rp)MT="sent";save();render()});
-function seedChat(){const ago=m=>new Date(Date.now()-m*6e4).toISOString(),tid=["desk","h:h2"].sort().join("|"),t2=["desk","h:h1"].sort().join("|");
- return[{id:uid(),k:"app",from:"desk",fuid:"u2",fname:"Akua Boadu",to:"h:h2",tname:"Efua Mensah-Quartey",text:"Nana Yaa Frimpong from Ecobank Ghana is in the lobby for you.",at:ago(9),readAt:ago(7),readBy:"Efua Mensah-Quartey",tid},
- {id:uid(),k:"app",from:"h:h2",fuid:"u5",fname:"Efua Mensah-Quartey",to:"desk",tname:"Front desk",text:"Thank you. Please offer her tea; I will be with her in 10 minutes.",at:ago(6),readAt:null,readBy:null,tid},
+  const m={...base,k:"app",to,tname:epName(to),readAt:null,readBy:null,tid:[epMe(),to].sort().join("|")};if(rp&&RP)m.re=RP;S.chat.unshift(m);notify(hid,`Message from ${u.name}: ${text.slice(0,80)}`,"msg");if(!rp)toast("Message sent","ok")}
+ MC.text="";MC.err="";RP=null;if(!rp)MT="sent";save();render()});
+function seedChat(){const ago=m=>new Date(Date.now()-m*6e4).toISOString(),tid=["desk","h:h2"].sort().join("|"),t2=["desk","h:h1"].sort().join("|"),a=uid(),b=uid();
+ return[{id:a,k:"app",from:"desk",fuid:"u2",fname:"Akua Boadu",to:"h:h2",tname:"Efua Mensah-Quartey",text:"Nana Yaa Frimpong from Ecobank Ghana is in the lobby for you.",at:ago(9),readAt:ago(7),readBy:"Efua Mensah-Quartey",tid},
+ {id:b,k:"app",from:"h:h2",fuid:"u5",fname:"Efua Mensah-Quartey",to:"desk",tname:"Front desk",text:"Thank you. Please offer her tea; I will be with her in 10 minutes.",at:ago(6),readAt:null,readBy:null,tid,re:a},
  {id:uid(),k:"app",from:"desk",fuid:"u3",fname:"Naa Adjeley Lamptey",to:"h:h1",tname:"Dr. Kwabena Osei-Bonsu",text:"Reminder: the Chamber of Commerce luncheon at Labadi starts at 1 pm.",at:ago(40),readAt:null,readBy:null,tid:t2}]}

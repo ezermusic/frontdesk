@@ -98,4 +98,4 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-bt],[data-
   if(d.bx==="csv")dlBlob(new Blob([aoa.map(x=>x.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(",")).join("\n")],{type:"text/csv"}),"visits.csv");
   else if(typeof XLSX!=="undefined"){const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),"Visits");XLSX.writeFile(wb,"visits.xlsx")}return}
  render()});
-document.addEventListener("change",e=>{const t=e.target;if(!t.dataset||!t.dataset.bi)return;BI[t.dataset.bi]=t.value;if(t.dataset.bi==="from"||t.dataset.bi==="to")BI.preset="custom";BI.pg=0;render()});
+document.addEventListener("change",e=>{const t=e.target;if(!t.dataset||!t.dataset.bi)return;if(!t.value&&(t.dataset.bi==="from"||t.dataset.bi==="to"))return;BI[t.dataset.bi]=t.value;if(BI.from>BI.to){const x=BI.from;BI.from=BI.to;BI.to=x}if(t.dataset.bi==="from"||t.dataset.bi==="to")BI.preset="custom";BI.pg=0;render()});
